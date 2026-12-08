@@ -40,7 +40,9 @@ useEffect(() => {
         <div key={problem._id}>
             <h2>{problem.title}</h2>
             <p>{problem.description}</p>
-            <p>Bounty: {problem.bounty}</p>
+            <button onClick={() => navigate(`/problems/${problem._id}`)}>
+    View Details
+</button>
         </div>
     ))
 )}

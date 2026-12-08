@@ -38,7 +38,7 @@ const getSentRequests = async (req,res)=>{
                return  res.status(200).json({success:true,Requests});
    }
    catch(err){
-              return res.status(500).json({success:false,message:"Error Occurred on showing sent req"});
+       return res.status(500).json({success:false,message:"Error Occurred on showing sent req"});
    }
 };
 const getReceivedRequests = async (req, res) => {

@@ -7,9 +7,9 @@ import ProblemDetails from "./pages/ProblemDetails";
 import ProtectedRoute from "./components/ProtectedRoute";
 import CreateProblem from "./pages/CreateProblem";
 import AskerDashboard from "./pages/AskerDashBoard";
-
+import SolverDashBoard from "./pages/SolverDashBoard";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-
+import FixRoom from "./pages/FixRoom";
 function App() {
     return (
         <BrowserRouter>
@@ -41,6 +41,16 @@ function App() {
                     element={
                         <ProtectedRoute>
                             <AskerDashboard />
+                        </ProtectedRoute>
+                    }
+                />
+
+     <Route  path="/dashboard/solver"  element={<ProtectedRoute>
+                            <SolverDashBoard />
+                        </ProtectedRoute>}  />
+             <Route path="/fix-room/:id" element={
+                        <ProtectedRoute>
+                            <FixRoom />
                         </ProtectedRoute>
                     }
                 />

@@ -9,8 +9,9 @@ const initializeSocket = (server) => {
         }
     });
     io.use((socket,next)=>{
-        //const token = socket.handshake.auth.token;
-        const token =
+        const token = socket.handshake.auth.token;
+            console.log("Handshake auth:", socket.handshake.auth);
+
     socket.handshake.auth?.token ||
     socket.handshake.headers.authorization?.split(" ")[1];
         if(!token) return next(new Error("Authentication required"));

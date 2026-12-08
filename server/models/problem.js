@@ -15,11 +15,6 @@ const problemSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
-    bounty: {
-      type: Number,
-      required: true,
-      min: 1,
-    },
     askerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

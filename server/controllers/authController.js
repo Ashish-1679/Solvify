@@ -58,4 +58,22 @@ const login = async (req, res) => {
     return res.json({ success: false, message: 'Error occurred while logging in' });
   }
 };
-module.exports = {login,signUp};
+const getMe = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select('-password');
+
+        if (!user) {
+            return res.json({ success: false, message: 'User not found' });
+        }
+
+        return res.json({
+            success: true,
+            userData: user
+        });
+    }
+    catch (error) {
+        console.log(error.message);
+        return res.json({ success: false, message: 'Error fetching user details' });
+    }
+};
+module.exports = {login,signUp,getMe};

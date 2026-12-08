@@ -25,7 +25,8 @@ const problemRoutes = require("./routes/problemRoutes.js");
 const requestRoutes = require("./routes/requestRoutes.js");
 const workspaceRoutes = require('./routes/workspaceRoutes.js');
 const chatRoutes = require("./routes/chatRoutes.js");
-
+const githubRoutes = require('./routes/githubRoutes.js');
+app.use('/api/github', githubRoutes);
 app.use('/problems',authMiddleware,problemRoutes);
 app.use("/requests",authMiddleware, requestRoutes);
 app.use('/workspace', authMiddleware, workspaceRoutes);

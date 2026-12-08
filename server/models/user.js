@@ -19,16 +19,43 @@ const userSchema = new mongoose.Schema({
       required: true,
     },
 
-    coins: {
-      type: Number,
-      default: 100,
-      min: 0,
-    },
     reputation: {
       type: Number,
       default: 0,
       min: 0,
     },
+    githubId: {
+    type: String,
+    unique: true,
+    sparse: true,
+},
+
+githubUsername: {
+    type: String,
+    default: null,
+},
+
+githubAccessToken: {
+    type: String,
+    default: null,
+    select: false,
+},
+
+githubRefreshToken: {
+    type: String,
+    default: null,
+    select: false,
+},
+
+githubTokenExpiresAt: {
+    type: Date,
+    default: null,
+},
+
+githubConnected: {
+    type: Boolean,
+    default: false,
+},
   },
   {
     timestamps: true,

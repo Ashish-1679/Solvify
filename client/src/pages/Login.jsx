@@ -22,6 +22,7 @@ try{
    });
    console.log(response.data);
    localStorage.setItem("token", response.data.token);
+   localStorage.setItem("userId", response.data.userData.userId);
    navigate("/explore");
 }
 catch(err){

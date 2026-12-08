@@ -69,11 +69,7 @@ const getSolverHistory = async(req,res) =>{
        helperId :  user_id,
         status:"RESOLVED"
     });
-       const totalEarnings = resolved_problems.reduce(
-    (total, problem) => total + problem.bounty,
-    0
-);
-        return res.status(200).json({success:true,message:"Fetched Successfully",totalEarnings,resolved_problems});
+        return res.status(200).json({success:true,message:"Fetched Successfully",resolved_problems});
 }
 catch(err){
      return res.status(500).json({success:false,message:"Error while fetching the History"});
