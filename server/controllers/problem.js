@@ -3,37 +3,85 @@ const Problem = require('../models/problem.js');
 
 const createProblem = async (req, res) => {
     try {
-        const user = await User.findById(req.user.id);
-        const { title, description, tags } = req.body;
-        if (!user) {
-            return res.status(404).json({
+        const {
+            title,
+            description,
+            tags,
+            repositoryId,
+            installationId
+        } = req.body;
+
+        if (!title || !description) {
+            return res.status(400).json({
                 success: false,
-                message: "Invalid User"
+                message: 'Title and description are required'
             });
         }
+
+        if (
+            !Number.isSafeInteger(repositoryId) ||
+            repositoryId <= 0 ||
+            !Number.isSafeInteger(installationId) ||
+            installationId <= 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Select a valid GitHub repository'
+            });
+        }
+
+        const repository = await validateRepository(
+            req.user.id,
+            installationId,
+            repositoryId
+        );
 
         const problem = await Problem.create({
             title,
             description,
             tags,
-            askerId: req.user.id
+            askerId: req.user.id,
+            githubRepository: repository,
+            status: 'OPEN'
         });
 
         return res.status(201).json({
             success: true,
-            message: "Problem created successfully",
+            message: 'Problem created successfully',
             problem
         });
-    } catch (err) {
-        console.error("Error creating problem:", err.message);
+
+    } catch (error) {
+
+        if (error.code === 'REPOSITORY_ACCESS_DENIED') {
+            return res.status(403).json({
+                success: false,
+                message: error.message
+            });
+        }
+
+        if (error.code === 'GITHUB_RECONNECT_REQUIRED') {
+            return res.status(409).json({
+                success: false,
+                message: 'Reconnect your GitHub account'
+            });
+        }
+
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid problem details'
+            });
+        }
+
+        console.error('Problem creation failed:', error.message);
 
         return res.status(500).json({
             success: false,
-            message: "Unable to create problem"
+            message: 'Unable to create problem'
         });
     }
 };
-
 
 
 const getOpenProblems = async(req,res)=>{

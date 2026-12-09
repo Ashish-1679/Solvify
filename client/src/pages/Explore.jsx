@@ -25,7 +25,30 @@ useEffect(() => {
         localStorage.removeItem("token");
         navigate("/login");
     };
+const handleConnectGitHub = async () => {
+    try {
+        const response = await api.get('/api/github/connect');
 
+        window.location.href = response.data.githubUrl;
+
+    } catch (error) {
+        console.error('GitHub connection failed:', error);
+    }
+};
+const [githubStatus, setGithubStatus] = useState(null);
+
+useEffect(() => {
+    const fetchGitHubStatus = async () => {
+        try {
+            const response = await api.get('/api/github/status');
+            setGithubStatus(response.data);
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    fetchGitHubStatus();
+}, []);
     return (
         <div>
             <h1>Welcome to Solvify!</h1>
@@ -43,6 +66,15 @@ useEffect(() => {
             <button onClick={() => navigate(`/problems/${problem._id}`)}>
     View Details
 </button>
+{githubStatus && (
+    githubStatus.githubConnected ? (
+        <p>Connected to GitHub: {githubStatus.githubUsername}</p>
+    ) : (
+        <button onClick={handleConnectGitHub}>
+            Connect GitHub
+        </button>
+    )
+)}
         </div>
     ))
 )}

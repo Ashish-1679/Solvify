@@ -1,7 +1,12 @@
 
 const crypto = require('crypto');
 const GitHubOAuthState = require('../models/githubOAuthState');
-
+const { encryptToken } = require('../utils/tokenEncryption');
+const User = require('../models/user');
+const {
+    getUserInstallations,
+    getUserRepositories
+} = require('../services/githubInstallationService');
 const connectGitHub = async (req, res) => {
     try {
         // 1. Generate a random state
@@ -27,7 +32,6 @@ const codeChallenge = crypto
             client_id: process.env.GITHUB_CLIENT_ID,
             redirect_uri: process.env.GITHUB_CALLBACK_URL,
             state,
-            scope: 'offline_access',
             code_challenge: codeChallenge,
 code_challenge_method: 'S256',
         });
@@ -35,8 +39,10 @@ code_challenge_method: 'S256',
         const githubUrl = `https://github.com/login/oauth/authorize?${params.toString()}`;
 
         // 5. Redirect the browser to GitHub
-        return res.redirect(githubUrl);
-
+return res.status(200).json({
+    success: true,
+    githubUrl
+});
     } catch (error) {
         console.error('GitHub connection error:', error);
 
@@ -54,7 +60,7 @@ const githubCallback = async (req, res) => {
         const { code, state, error } = req.query;
 
         // 2. Check whether state was received
-        if (!state) {
+       if (typeof state !== 'string' || !state.trim()) {
             return res.status(400).json({
                 success: false,
                 message: 'Missing OAuth state',
@@ -91,7 +97,7 @@ const githubCallback = async (req, res) => {
         }
 
         // 7. Check whether authorization code was received
-        if (!code) {
+        if (typeof code !== 'string' || !code.trim()) {
             return res.status(400).json({
                 success: false,
                 message: 'Authorization code not received',
@@ -161,8 +167,74 @@ const githubCallback = async (req, res) => {
                 message: 'Unable to retrieve GitHub account details',
             });
         }
+        // 13. Check whether this GitHub account is already linked
+        const existingGitHubUser = await User.findOne({
+            githubId: String(githubUser.id),
+        });
+
+        if (
+            existingGitHubUser &&
+            !existingGitHubUser._id.equals(savedState.userId)
+        ) {
+            return res.status(409).json({
+                success: false,
+                message: 'This GitHub account is already linked to another Solvify account',
+            });
+        }
 
         console.log('Connected GitHub account:', githubUser.login);
+
+
+        // 14. Ensure GitHub issued both tokens
+        if (!tokenData.refresh_token || !tokenData.expires_in ||
+            !tokenData.refresh_token_expires_in) {
+            return res.status(400).json({
+                success: false,
+                message: 'GitHub did not return the expected expiring tokens',
+            });
+        }
+
+        // 15. Encrypt both tokens before storing them
+        const encryptedAccessToken = encryptToken(tokenData.access_token);
+        const encryptedRefreshToken = encryptToken(tokenData.refresh_token);
+
+        // 16. Calculate token expiry dates
+        const accessTokenExpiresAt = new Date(
+            Date.now() + tokenData.expires_in * 1000
+        );
+
+        const refreshTokenExpiresAt = new Date(
+            Date.now() + tokenData.refresh_token_expires_in * 1000
+        );
+
+        // 17. Save GitHub connection to the Solvify user
+        const updatedUser = await User.findByIdAndUpdate(
+            savedState.userId,
+            {
+                githubId: String(githubUser.id),
+                githubUsername: githubUser.login,
+                githubAccessToken: encryptedAccessToken,
+                githubRefreshToken: encryptedRefreshToken,
+                githubTokenExpiresAt: accessTokenExpiresAt,
+                githubRefreshTokenExpiresAt: refreshTokenExpiresAt,
+                githubConnected: true,
+            },
+            {
+                new: true,
+                runValidators: true,
+            }
+        );
+
+        if (!updatedUser) {
+            return res.status(404).json({
+                success: false,
+                message: 'Solvify user not found',
+            });
+        }
+
+       return res.redirect(
+    `${process.env.FRONTEND_URL}/explore?github=connected`
+);
 
     } catch (error) {
         console.error('GitHub callback error:', error);
@@ -173,8 +245,121 @@ const githubCallback = async (req, res) => {
         });
     }
 };
+const getGitHubStatus = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id)
+            .select('githubConnected githubUsername githubId');
 
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found',
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            githubConnected: user.githubConnected ?? false,
+            githubUsername: user.githubUsername ?? null,
+            githubId: user.githubId ?? null,
+        });
+
+    } catch (error) {
+        console.error('GitHub status error:', error);
+
+        return res.status(500).json({
+            success: false,
+            message: 'Unable to retrieve GitHub status',
+        });
+    }
+};
+const installGitHubApp = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id);
+
+        if (!user || !user.githubConnected) {
+            return res.status(400).json({
+                success: false,
+                message: 'Connect your GitHub account first'
+            });
+        }
+
+        const installationUrl =
+            `https://github.com/apps/${process.env.GITHUB_APP_SLUG}/installations/new`;
+
+        return res.status(200).json({
+            success: true,
+            installationUrl
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: 'Unable to initiate installation'
+        });
+    }
+};
+const getInstallations = async (req, res) => {
+    try {
+        const installations =
+            await getUserInstallations(req.user.id);
+
+        const result = installations.map(item => ({
+            installationId: item.id,
+            account: item.account.login,
+            accountType: item.account.type,
+            repositorySelection: item.repository_selection
+        }));
+
+        return res.status(200).json({
+            success: true,
+            installations: result
+        });
+
+    } catch (error) {
+        if (error.code === 'GITHUB_RECONNECT_REQUIRED') {
+            return res.status(409).json({
+                success: false,
+                code: error.code,
+                message: 'Reconnect your GitHub account'
+            });
+        }
+
+        return res.status(502).json({
+            success: false,
+            message: 'Unable to retrieve installations'
+        });
+    }
+};
+const getRepositories = async (req, res) => {
+    try {
+        const repositories = await getUserRepositories(
+            req.user.id
+        );
+
+        return res.status(200).json({
+            success: true,
+            count: repositories.length,
+            repositories
+        });
+
+    } catch (error) {
+
+        if (error.code === 'GITHUB_RECONNECT_REQUIRED') {
+            return res.status(409).json({
+                success: false,
+                code: error.code,
+                message: 'Reconnect your GitHub account'
+            });
+        }
+
+        return res.status(502).json({
+            success: false,
+            message: 'Unable to retrieve repositories'
+        });
+    }
+};
 module.exports = {
     connectGitHub,
-    githubCallback,
+    githubCallback,getGitHubStatus,installGitHubApp,getInstallations
 };

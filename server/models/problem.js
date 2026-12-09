@@ -43,6 +43,47 @@ const problemSchema = new mongoose.Schema(
         def: [],
       },
     ],
+    githubRepository: {
+    repositoryId: {
+        type: Number,
+        required: true
+    },
+
+    installationId: {
+        type: Number,
+        required: true
+    },
+
+    name: {
+        type: String,
+        required: true
+    },
+
+    fullName: {
+        type: String,
+        required: true
+    },
+
+    owner: {
+        type: String,
+        required: true
+    },
+
+    private: {
+        type: Boolean,
+        required: true
+    },
+
+    url: {
+        type: String,
+        required: true
+    },
+
+    defaultBranch: {
+        type: String,
+        required: true
+    }
+}
   },
   {
     timestamps: true,

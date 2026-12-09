@@ -46,7 +46,10 @@ githubRefreshToken: {
     default: null,
     select: false,
 },
-
+githubRefreshTokenExpiresAt: {
+    type: Date,
+    default: null,
+},
 githubTokenExpiresAt: {
     type: Date,
     default: null,
