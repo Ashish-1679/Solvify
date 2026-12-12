@@ -115,4 +115,34 @@ const getUserRepositories = async (userId) => {
 
     return repositories;
 };
-module.exports = { getUserInstallations,getInstallationAccessToken,getInstallationRepositories,getUserRepositories };
+const validateRepository = async (
+    userId,
+    installationId,
+    repositoryId
+) => {
+    const repositories = await getUserRepositories(userId);
+
+    const repository = repositories.find(
+        repo =>
+            String(repo.repositoryId) === String(repositoryId) &&
+            String(repo.installationId) === String(installationId)
+    );
+
+    if (!repository) {
+        const error = new Error(
+            'Repository not found or access denied'
+        );
+
+        error.code = 'REPOSITORY_ACCESS_DENIED';
+        throw error;
+    }
+
+    return repository;
+};
+module.exports = {
+    getUserInstallations,
+    getInstallationAccessToken,
+    getInstallationRepositories,
+    getUserRepositories,
+    validateRepository
+};

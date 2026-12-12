@@ -9,6 +9,7 @@ import CreateProblem from "./pages/CreateProblem";
 import AskerDashboard from "./pages/AskerDashBoard";
 import SolverDashBoard from "./pages/SolverDashBoard";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import GitHubSetup from "./pages/GitHubSetup";
 import FixRoom from "./pages/FixRoom";
 function App() {
     return (
@@ -55,6 +56,10 @@ function App() {
                     }
                 />
             </Routes>
+            <Route
+    path="/github/setup"
+    element={<GitHubSetup />}
+/>
         </BrowserRouter>
     );
 }

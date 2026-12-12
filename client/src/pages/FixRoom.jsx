@@ -1,127 +1,239 @@
-import { useEffect,useState,useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { connectSocket, disconnectSocket } from "../services/socket";
+import { STATUS, ACTIVE_STATUSES } from "../constants/problemStatus";
 import api from "../services/api";
 
 function FixRoom() {
-const socketRef = useRef(null);
-const userId = localStorage.getItem("userId");
-const [problem, setProblem] = useState(null);
+
+    const socketRef = useRef(null);
     const { id } = useParams();
-const [messages,setMessages] = useState([]);
-const [newMessage,setNewMessage] = useState("");
+
+    const [problem, setProblem] = useState(null);
+    const [messages, setMessages] = useState([]);
+    const [newMessage, setNewMessage] = useState("");
+    const [roomJoined, setRoomJoined] = useState(false);
+    const [error, setError] = useState("");
+
+    const canChat = ACTIVE_STATUSES.includes(problem?.status);
+
+    // Socket connection
     useEffect(() => {
+
+        setRoomJoined(false);
+        setMessages([]);
+        setProblem(null);
+        setError("");
+
         const socket = connectSocket();
-socketRef.current = socket;
-        socket.on("connect", () => {
-            console.log("Connected:", socket.id);
+        socketRef.current = socket;
 
+        const joinRoom = () => {
             socket.emit("joinRoom", id);
-        });
-        socket.on("connect_error", (err) => {
-    console.log("Connection error:", err.message);
-});
+        };
 
-        socket.on("RoomJoined", (data) => {
-            console.log("Room joined:", data);
+        socket.on("connect", joinRoom);
+
+        socket.on("connect_error", err => {
+            setError(err.message);
         });
 
-        socket.on("errorMessage", (message) => {
-            console.log("Socket error:", message);
+        socket.on("RoomJoined", () => {
+            setRoomJoined(true);
+            setError("");
         });
-        socket.on("newMessage", (newMessage) => {
-    setMessages((prevMessages) => [...prevMessages, newMessage]);
-});
+
+        socket.on("errorMessage", message => {
+            setError(message);
+        });
+
+        socket.on("disconnect", () => {
+            setRoomJoined(false);
+        });
+
+        socket.on("newMessage", message => {
+            setMessages(prevMessages => {
+                if (prevMessages.some(msg => msg._id === message._id)) {
+                    return prevMessages;
+                }
+
+                return [...prevMessages, message];
+            });
+        });
+
+        // If the socket is already connected
+        if (socket.connected) {
+            joinRoom();
+        }
 
         return () => {
             socket.off("connect");
+            socket.off("connect_error");
             socket.off("RoomJoined");
             socket.off("errorMessage");
             socket.off("newMessage");
+            socket.off("disconnect");
+
             socketRef.current = null;
             disconnectSocket();
         };
 
     }, [id]);
-    useEffect(()=>{
-        const  fetchMessages = async ()=>{
-    try{    const response  = await api.get(`/chat/${id}/messages`);
-    await api.patch(`/chat/${id}/read`);
-   setMessages(response.data.messages);
-   console.log(response.data.messages);
-        }
-        catch(err){
-            console.log(err.message);
-        }
-};
-    fetchMessages();
-},[id]);
-useEffect(() => {
-    const fetchProblem = async () => {
-        try {
-            const response = await api.get(`/problems/${id}`);
-            setProblem(response.data.problem);
-            console.log("Problem:", response.data.problem);
-console.log("Asker ID:", response.data.problem.askerId);
-console.log("Logged-in User ID:", localStorage.getItem("userId"));
-console.log("Status:", response.data.problem.status);
-        }
-        catch(err) {
-            console.log(err.message);
-        }
+
+    // Fetch message history after joining
+    useEffect(() => {
+
+        if (!roomJoined) return;
+
+        let cancelled = false;
+
+        const fetchMessages = async () => {
+            try {
+                const response = await api.get(`/chat/${id}/messages`);
+
+                if (cancelled) return;
+
+                setMessages(prevMessages => {
+                    const history = response.data.messages;
+
+                    const latestMessages = prevMessages.filter(
+                        msg => !history.some(item => item._id === msg._id)
+                    );
+
+                    return [...history, ...latestMessages];
+                });
+
+                await api.patch(`/chat/${id}/read`);
+
+            } catch (err) {
+                if (!cancelled) {
+                    setError(err.response?.data?.message || err.message);
+                }
+            }
+        };
+
+        fetchMessages();
+
+        return () => {
+            cancelled = true;
+        };
+
+    }, [id, roomJoined]);
+
+    // Fetch problem details
+    useEffect(() => {
+
+        let cancelled = false;
+
+        const fetchProblem = async () => {
+            try {
+                const response = await api.get(`/problems/${id}`);
+
+                if (!cancelled) {
+                    setProblem(response.data.problem);
+                }
+
+            } catch (err) {
+                if (!cancelled) {
+                    setError(err.response?.data?.message || err.message);
+                }
+            }
+        };
+
+        fetchProblem();
+
+        return () => {
+            cancelled = true;
+        };
+
+    }, [id]);
+
+    // Send message
+    const handleSendMessage = () => {
+
+        if (!canChat || !roomJoined) return;
+
+        if (!newMessage.trim()) return;
+
+        if (!socketRef.current?.connected) return;
+
+        socketRef.current.emit("sendMessage", {
+            problemId: id,
+            content: newMessage
+        });
+
+        setNewMessage("");
     };
 
-    fetchProblem();
-}, [id]);
-const handleSendMessage = () =>{
-    if(!newMessage.trim()) return;
-    socketRef.current.emit("sendMessage",{
-        problemId : id,
-        content : newMessage
-    });
-    setNewMessage("");
-};
-const handleResolve = async ()=>{
-    try{
-        const response =  await api.patch(`/problems/${id}/resolve`);
-        console.log(response.data);
-    }
-    catch(err){
-        console.log(ErrorMessage)
-    }
-};
-   return (
-    <>
+    return (
         <div>
             <h1>Fix Room</h1>
-            <p>Problem ID: {id}</p>
+
+            {error && <p>{error}</p>}
+
+            {!problem && !error && (
+                <p>Loading problem...</p>
+            )}
+
+            {problem && (
+                <div>
+                    <h2>{problem.title}</h2>
+                    <p>{problem.description}</p>
+                    <p>Status: {problem.status}</p>
+
+                    {problem.status === STATUS.IN_DISCUSSION && (
+                        <p>Discuss the problem before starting development.</p>
+                    )}
+
+                    {problem.status === STATUS.ACTIVE_CODING && (
+                        <p>Development is in progress.</p>
+                    )}
+
+                    {problem.status === STATUS.PR_SUBMITTED && (
+                        <p>Pull request submitted for review.</p>
+                    )}
+
+                    {problem.status === STATUS.COMPLETED && (
+                        <p>This collaboration has been completed.</p>
+                    )}
+                </div>
+            )}
+
+            <h2>Messages</h2>
+
+            {!roomJoined && <p>Chat room not connected.</p>}
+
+            {messages.map(message => (
+                <div key={message._id}>
+                    <p>{message.senderId}</p>
+                    <p>{message.content}</p>
+                </div>
+            ))}
+
+            {canChat && (
+                <div>
+                    <input
+                        type="text"
+                        value={newMessage}
+                        onChange={e => setNewMessage(e.target.value)}
+                        placeholder="Type your message..."
+                        disabled={!roomJoined}
+                    />
+
+                    <button
+                        onClick={handleSendMessage}
+                        disabled={!roomJoined || !newMessage.trim()}
+                    >
+                        Send
+                    </button>
+                </div>
+            )}
+
+            {problem?.status === STATUS.COMPLETED && (
+                <p>This chat is read-only.</p>
+            )}
         </div>
-
-        {messages.map((message) => (
-            <div key={message._id}>
-                <p>{message.senderId}</p>
-                <p>{message.content}</p>
-            </div>
-        ))}
-        <div>
-    <input
-        type="text"
-        value={newMessage}
-        onChange={(e) => setNewMessage(e.target.value)}
-        placeholder="Type your message..."
-    />
-
-    <button onClick={handleSendMessage}>
-        Send
-    </button>
-    {problem && problem.askerId === userId && problem.status === "IN_PROGRESS" && (
-    <button onClick={handleResolve}>
-        Resolve Problem
-    </button>
-)}
-</div>
-    </>
-);
+    );
 }
 
 export default FixRoom;

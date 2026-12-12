@@ -1,4 +1,6 @@
 const mongoose = require("mongoose");
+const PROBLEM_STATUS =
+    require('../constants/problemStatus');
 const problemSchema = new mongoose.Schema(
   {
     title: {
@@ -25,11 +27,31 @@ const problemSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
-    status: {
-      type: String,
-      enum: ["OPEN", "IN_PROGRESS", "RESOLVED"],
-      default: "OPEN",
-    },
+ status: {
+    type: String,
+    enum: Object.values(PROBLEM_STATUS),
+    default: PROBLEM_STATUS.OPEN,
+    required: true
+},
+acceptedAt: {
+    type: Date,
+    default: null
+},
+
+codingStartedAt: {
+    type: Date,
+    default: null
+},
+
+prSubmittedAt: {
+    type: Date,
+    default: null
+},
+
+completedAt: {
+    type: Date,
+    default: null
+},
     pendingRequests: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -82,6 +104,24 @@ const problemSchema = new mongoose.Schema(
     defaultBranch: {
         type: String,
         required: true
+    }
+},
+githubAccess: {
+    invitationId: {
+        type: Number,
+        default: null
+    },
+    githubUserId: {
+        type: String,
+        default: null
+    },
+    githubUsername: {
+        type: String,
+        default: null
+    },
+    grantedBySolvify: {
+        type: Boolean,
+        default: false
     }
 }
   },

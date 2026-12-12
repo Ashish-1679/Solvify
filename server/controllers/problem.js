@@ -1,6 +1,15 @@
 const User = require('../models/user.js');
 const Problem = require('../models/problem.js');
+const Problem = require('../models/problem.js');
+const STATUS = require('../constants/problemStatus');
 
+const {
+    validateRepository
+} = require('../services/githubInstallationService');
+
+const {
+    canAccessWorkspace
+} = require('../utils/workspaceAccess');
 const createProblem = async (req, res) => {
     try {
         const {
@@ -42,7 +51,7 @@ const createProblem = async (req, res) => {
             tags,
             askerId: req.user.id,
             githubRepository: repository,
-            status: 'OPEN'
+            status: STATUS.OPEN
         });
 
         return res.status(201).json({
@@ -84,62 +93,80 @@ const createProblem = async (req, res) => {
 };
 
 
-const getOpenProblems = async(req,res)=>{
-   try{
-      const problems = await Problem.find({
-        askerId : {$ne:req.user.id},
-        status : "OPEN",
-      });
-      return res.status(200).json({
-    success: true,
-    problems
-});
 
-   }
-   catch(err){
-     return res.status(500).json({
-            success: false,
-            message: err.message
+const getOpenProblems = async (req, res) => {
+    try {
+        const problems = await Problem.find({
+            askerId: { $ne: req.user.id },
+            status: STATUS.OPEN
+        }).select('-githubRepository -pendingRequests -rejectedHelpers');
+
+        return res.status(200).json({
+            success: true,
+            problems
         });
-   }
-}
-const getProblemsPostedByMe = async(req,res)=>{
-    try{
-     const problems = await Problem.find({
-        askerId : req.user.id,
-        status : "OPEN",
-     });
-     return res.status(200).json({
-        success: true,
-        problems
-     });
-    }
-    catch(err){
-          return res.status(500).json({
+
+    } catch (err) {
+        return res.status(500).json({
             success: false,
-            message: err.message
+            message: "Unable to fetch problems"
         });
     }
-}
-const getProblemById = async(req,res) =>{
-   try{
-          const problem  = await Problem.findById(req.params.id);
-          if (!problem) {
-    return res.status(404).json({
-        success: false,
-        message: "Problem not found"
-    });
-}
-          return res.status(200).json({success:true,problem});
-   }
-   catch(err){
-     return res.status(500).json({
-        success:false,
-         message : err.message
-     });
-   }
-}
+};
+const getProblemById = async (req, res) => {
+    try {
+        const problem = await Problem.findById(req.params.id);
 
+        if (!problem) {
+            return res.status(404).json({
+                success: false,
+                message: "Problem not found"
+            });
+        }
+
+        const isAsker =
+            problem.askerId.toString() === req.user.id;
+
+        const hasWorkspaceAccess =
+            canAccessWorkspace(problem, req.user.id);
+
+        if (
+            problem.status !== STATUS.OPEN &&
+            !isAsker &&
+            !hasWorkspaceAccess
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied"
+            });
+        }
+
+        const result = problem.toObject();
+result.isPending = (problem.pendingRequests || []).some(
+    userId => String(userId) === String(req.user.id)
+);
+
+result.isRejected = (problem.rejectedHelpers || []).some(
+    userId => String(userId) === String(req.user.id)
+);
+        if (!isAsker) {
+            delete result.githubRepository;
+            delete result.pendingRequests;
+            delete result.rejectedHelpers;
+        }
+
+        return res.status(200).json({
+            success: true,
+            problem: result
+        });
+
+    } catch (err) {
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch problem"
+        });
+    }
+};
 const deleteProblem = async (req, res) => {
     try {
         const problem = await Problem.findById(req.params.id);
@@ -169,7 +196,7 @@ const deleteProblem = async (req, res) => {
         const deletedProblem = await Problem.findOneAndDelete({
             _id: problem._id,
             askerId: req.user.id,
-            status: "OPEN"
+         status: STATUS.OPEN,
         });
 
         if (!deletedProblem) {
@@ -195,154 +222,16 @@ const deleteProblem = async (req, res) => {
 
     
 const resolveProblem = async (req, res) => {
-    try {
-        const problem = await Problem.findById(req.params.id);
-        if (!problem) {
-            return res.status(404).json({
-                success: false,
-                message: "Problem not found"
-            });
-        }
-        if (problem.askerId.toString() !== req.user.id) {
-            return res.status(403).json({
-                success: false,
-                message: "Only the asker can resolve this problem"
-            });
-        }
-        if (problem.status !== "IN_PROGRESS") {
-            return res.status(400).json({
-                success: false,
-                message: "Problem is not currently in progress"
-            });
-        }
-
-        if (!problem.helperId) {
-            return res.status(400).json({
-                success: false,
-                message: "No helper is assigned to this problem"
-            });
-        }
-
-        const helper = await User.findById(problem.helperId);
-
-        if (!helper) {
-            return res.status(404).json({
-                success: false,
-                message: "Helper not found"
-            });
-        }
-        const updatedProblem = await Problem.findOneAndUpdate(
-            {
-                _id: problem._id,
-                askerId: req.user.id,
-                status: "IN_PROGRESS",
-                helperId: problem.helperId
-            },
-            {
-                $set: { status: "RESOLVED" }
-            },
-            { new: true }
-        );
-
-        if (!updatedProblem) {
-            return res.status(400).json({
-                success: false,
-                message: "Problem has already been resolved or changed"
-            });
-        }
-
-try {
-    const io = req.app.get("io");
-    const room = problem._id.toString();
-
-    const sockets = await io.in(room).fetchSockets();
-
-    for (const socket of sockets) {
-        await socket.leave(room);
-    }
-} catch (socketError) {
-    console.error(
-        "Unable to clean up resolved problem room:",
-        socketError.message
-    );
-}
-        return res.status(200).json({
-            success: true,
-            message: "Problem resolved successfully"
-        });
-    } catch (err) {
-        console.error("Error resolving problem:", err.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to resolve problem"
-        });
-    }
+    return res.status(409).json({
+        success: false,
+        message: "Problem completion requires a merged pull request"
+    });
 };
-
-
 const reopenProblem = async (req, res) => {
-    try {
-        const problem = await Problem.findById(req.params.id);
-
-        if(!problem){
-            return res.status(404).json({
-                success: false,
-                message: "Problem not found"
-            });
-        }
-
-        if(problem.askerId.toString() !== req.user.id){
-            return res.status(403).json({
-                success: false,
-                message: "Only the asker can reopen this problem"
-            });
-        }
-
-        if(problem.status !== "IN_PROGRESS"){
-            return res.status(400).json({
-                success: false,
-                message: "Only problems in progress can be reopened"
-            });
-        }
-        const previousHelperId = problem.helperId?.toString();
-
-
-      if (problem.helperId) {
-    const alreadyRejected = problem.rejectedHelpers.some(
-        id => id.toString() === problem.helperId.toString()
-    );
-
-    if (!alreadyRejected) {
-        problem.rejectedHelpers.push(problem.helperId);
-    }
-}
-
-        problem.status = "OPEN";
-        problem.helperId = null;
-
-        await problem.save();
-if(previousHelperId){
-    const io = req.app.get("io");
-    const room = req.params.id;
-    const sockets = await io.in(room).fetchSockets();
-    for(const socket of sockets){
-        if (socket.userId?.toString() === previousHelperId) {
-                    await socket.leave(room);
-                }
-    }
-}
-        return res.status(200).json({
-            success: true,
-            message: "Problem reopened successfully"
-        });
-    }
-    catch(err){
-        return res.status(500).json({
-            success: false,
-            message: err.message
-        });
-    }
+    return res.status(409).json({
+        success: false,
+        message: "Reopening collaborations is currently unavailable"
+    });
 };
 module.exports = {createProblem,getOpenProblems,getProblemsPostedByMe,
     getProblemById,deleteProblem,resolveProblem,reopenProblem
