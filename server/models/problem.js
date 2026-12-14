@@ -123,6 +123,32 @@ githubAccess: {
         type: Boolean,
         default: false
     }
+},
+githubPR: {
+    pullRequestId: {
+        type: String,
+        default: null
+    },
+    number: {
+        type: Number,
+        default: null
+    },
+    url: {
+        type: String,
+        default: null
+    },
+    title: {
+        type: String,
+        default: null
+    },
+    headBranch: {
+        type: String,
+        default: null
+    },
+    baseBranch: {
+        type: String,
+        default: null
+    }
 }
   },
   {

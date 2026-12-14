@@ -8,12 +8,32 @@ function FixRoom() {
 
     const socketRef = useRef(null);
     const { id } = useParams();
+const [mergeLoading, setMergeLoading] =  useState(false);
 
+const [cleanupLoading, setCleanupLoading] = useState(false);
     const [problem, setProblem] = useState(null);
     const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState("");
     const [roomJoined, setRoomJoined] = useState(false);
     const [error, setError] = useState("");
+
+    // Phase 4
+    const [accessLoading, setAccessLoading] = useState(false);
+
+    // Phase 5
+    const [prUrl, setPrUrl] = useState("");
+    const [prLoading, setPrLoading] = useState(false);
+
+    const currentUserId = localStorage.getItem("userId");
+
+    const isAsker =
+        String(problem?.askerId) === String(currentUserId);
+
+    const isHelper =
+        String(problem?.helperId) === String(currentUserId);
+
+    const invitationSent =
+        Boolean(problem?.githubAccess?.invitationId);
 
     const canChat = ACTIVE_STATUSES.includes(problem?.status);
 
@@ -24,6 +44,7 @@ function FixRoom() {
         setMessages([]);
         setProblem(null);
         setError("");
+        setPrUrl("");
 
         const socket = connectSocket();
         socketRef.current = socket;
@@ -53,7 +74,12 @@ function FixRoom() {
 
         socket.on("newMessage", message => {
             setMessages(prevMessages => {
-                if (prevMessages.some(msg => msg._id === message._id)) {
+
+                if (
+                    prevMessages.some(
+                        msg => msg._id === message._id
+                    )
+                ) {
                     return prevMessages;
                 }
 
@@ -61,7 +87,6 @@ function FixRoom() {
             });
         });
 
-        // If the socket is already connected
         if (socket.connected) {
             joinRoom();
         }
@@ -80,7 +105,7 @@ function FixRoom() {
 
     }, [id]);
 
-    // Fetch message history after joining
+    // Fetch message history
     useEffect(() => {
 
         if (!roomJoined) return;
@@ -89,15 +114,20 @@ function FixRoom() {
 
         const fetchMessages = async () => {
             try {
-                const response = await api.get(`/chat/${id}/messages`);
+                const response = await api.get(
+                    `/chat/${id}/messages`
+                );
 
                 if (cancelled) return;
 
                 setMessages(prevMessages => {
+
                     const history = response.data.messages;
 
                     const latestMessages = prevMessages.filter(
-                        msg => !history.some(item => item._id === msg._id)
+                        msg => !history.some(
+                            item => item._id === msg._id
+                        )
                     );
 
                     return [...history, ...latestMessages];
@@ -107,7 +137,10 @@ function FixRoom() {
 
             } catch (err) {
                 if (!cancelled) {
-                    setError(err.response?.data?.message || err.message);
+                    setError(
+                        err.response?.data?.message ||
+                        err.message
+                    );
                 }
             }
         };
@@ -120,14 +153,16 @@ function FixRoom() {
 
     }, [id, roomJoined]);
 
-    // Fetch problem details
+    // Fetch initial problem details
     useEffect(() => {
 
         let cancelled = false;
 
-        const fetchProblem = async () => {
+        const loadProblem = async () => {
             try {
-                const response = await api.get(`/problems/${id}`);
+                const response = await api.get(
+                    `/problems/${id}`
+                );
 
                 if (!cancelled) {
                     setProblem(response.data.problem);
@@ -135,18 +170,129 @@ function FixRoom() {
 
             } catch (err) {
                 if (!cancelled) {
-                    setError(err.response?.data?.message || err.message);
+                    setError(
+                        err.response?.data?.message ||
+                        err.message
+                    );
                 }
             }
         };
 
-        fetchProblem();
+        loadProblem();
 
         return () => {
             cancelled = true;
         };
 
     }, [id]);
+
+    // Refresh problem details
+    const fetchProblem = async () => {
+
+        const response = await api.get(`/problems/${id}`);
+
+        setProblem(response.data.problem);
+    };
+
+    const handleRefreshStatus = async () => {
+        try {
+            setError("");
+            await fetchProblem();
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to refresh problem"
+            );
+        }
+    };
+
+    // Phase 4: Grant repository access
+    const handleGrantAccess = async () => {
+
+        try {
+            setAccessLoading(true);
+            setError("");
+
+            const response = await api.post(
+                `/problems/${id}/grant-access`
+            );
+
+            await fetchProblem();
+
+            alert(response.data.message);
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to grant repository access"
+            );
+
+        } finally {
+            setAccessLoading(false);
+        }
+    };
+
+    // Phase 4: Verify repository access
+    const handleVerifyAccess = async () => {
+
+        try {
+            setAccessLoading(true);
+            setError("");
+
+            const response = await api.post(
+                `/problems/${id}/verify-access`
+            );
+
+            await fetchProblem();
+
+            alert(response.data.message);
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to verify repository access"
+            );
+
+        } finally {
+            setAccessLoading(false);
+        }
+    };
+
+    // Phase 5: Submit pull request
+    const handleSubmitPR = async () => {
+
+        if (!prUrl.trim()) {
+            setError("Enter a pull request URL");
+            return;
+        }
+
+        try {
+            setPrLoading(true);
+            setError("");
+
+            const response = await api.post(
+                `/problems/${id}/submit-pr`,
+                {
+                    prUrl: prUrl.trim()
+                }
+            );
+
+            setProblem(response.data.problem);
+            setPrUrl("");
+
+            alert(response.data.message);
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to submit pull request"
+            );
+
+        } finally {
+            setPrLoading(false);
+        }
+    };
 
     // Send message
     const handleSendMessage = () => {
@@ -164,7 +310,35 @@ function FixRoom() {
 
         setNewMessage("");
     };
+const handleVerifyMerge = async () => {
 
+    try {
+
+        setMergeLoading(true);
+        setError('');
+
+        const response = await api.post(
+            `/problems/${id}/verify-merge`
+        );
+
+        setProblem(response.data.problem);
+
+        alert(response.data.message);
+
+    } catch (err) {
+
+        setError(
+            err.response?.data?.message ||
+            'Unable to verify PR merge'
+        );
+
+    } finally {
+
+        setMergeLoading(false);
+
+    }
+
+};
     return (
         <div>
             <h1>Fix Room</h1>
@@ -178,26 +352,212 @@ function FixRoom() {
             {problem && (
                 <div>
                     <h2>{problem.title}</h2>
+
                     <p>{problem.description}</p>
+
                     <p>Status: {problem.status}</p>
 
-                    {problem.status === STATUS.IN_DISCUSSION && (
-                        <p>Discuss the problem before starting development.</p>
+                    {ACTIVE_STATUSES.includes(problem.status) && (
+                        <button
+                            onClick={handleRefreshStatus}
+                            disabled={accessLoading || prLoading}
+                        >
+                            Refresh Status
+                        </button>
                     )}
+
+                    {/* Phase 4: Repository access */}
+
+                    {problem.status === STATUS.IN_DISCUSSION && (
+                        <div>
+                            <p>
+                                Discuss the problem before
+                                starting development.
+                            </p>
+
+                            {isAsker && !invitationSent && (
+                                <button
+                                    onClick={handleGrantAccess}
+                                    disabled={accessLoading}
+                                >
+                                    {accessLoading
+                                        ? "Processing..."
+                                        : "Grant Repository Access"}
+                                </button>
+                            )}
+
+                            {isHelper && !invitationSent && (
+                                <p>
+                                    Waiting for the asker
+                                    to grant repository access.
+                                </p>
+                            )}
+
+                            {invitationSent && (
+                                <div>
+                                    <p>
+                                        GitHub collaborator
+                                        invitation has been sent.
+                                    </p>
+
+                                    {isHelper && (
+                                        <div>
+                                            <p>
+                                                Accept the invitation
+                                                on GitHub first.
+                                            </p>
+
+                                            <a
+                                                href="https://github.com/notifications"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                Open GitHub Notifications
+                                            </a>
+                                        </div>
+                                    )}
+
+                                    {(isAsker || isHelper) && (
+                                        <button
+                                            onClick={handleVerifyAccess}
+                                            disabled={accessLoading}
+                                        >
+                                            {accessLoading
+                                                ? "Verifying..."
+                                                : "Verify Repository Access"}
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Phase 5: Active coding and PR submission */}
 
                     {problem.status === STATUS.ACTIVE_CODING && (
-                        <p>Development is in progress.</p>
+                        <div>
+                            <p>
+                                Repository access verified.
+                                Development is in progress.
+                            </p>
+
+                            {problem.githubRepository?.url && (
+                                <a
+                                    href={problem.githubRepository.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    Open GitHub Repository
+                                </a>
+                            )}
+
+                            {isHelper && (
+                                <div>
+                                    <h3>Submit Pull Request</h3>
+
+                                    <p>
+                                        Create a pull request on GitHub
+                                        and submit its URL here.
+                                    </p>
+
+                                    <input
+                                        type="url"
+                                        value={prUrl}
+                                        onChange={e =>
+                                            setPrUrl(e.target.value)
+                                        }
+                                        placeholder="Enter GitHub PR URL"
+                                        disabled={prLoading}
+                                    />
+
+                                    <button
+                                        onClick={handleSubmitPR}
+                                        disabled={
+                                            prLoading || !prUrl.trim()
+                                        }
+                                    >
+                                        {prLoading
+                                            ? "Submitting..."
+                                            : "Submit Pull Request"}
+                                    </button>
+                                </div>
+                            )}
+
+                            {isAsker && (
+                                <p>
+                                    Waiting for the developer
+                                    to submit a pull request.
+                                </p>
+                            )}
+                        </div>
                     )}
 
-                    {problem.status === STATUS.PR_SUBMITTED && (
-                        <p>Pull request submitted for review.</p>
+                    {/* Phase 5: Display submitted PR */}
+
+                    {(
+                        problem.status === STATUS.PR_SUBMITTED ||
+                        problem.status === STATUS.COMPLETED
+                    ) && problem.githubPR?.url && (
+                        <div>
+                            <h3>Submitted Pull Request</h3>
+
+                            <p>
+                                Title: {problem.githubPR.title}
+                            </p>
+
+                            <p>
+                                PR Number: #{problem.githubPR.number}
+                            </p>
+
+                            <p>
+                                Source Branch:
+                                {" "}{problem.githubPR.headBranch}
+                            </p>
+
+                            <p>
+                                Target Branch:
+                                {" "}{problem.githubPR.baseBranch}
+                            </p>
+
+                            <a
+                                href={problem.githubPR.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                View Pull Request on GitHub
+                            </a>
+
+                            {problem.status === STATUS.PR_SUBMITTED && (
+                                <div>
+                                    {isAsker && (
+                                        <p>
+                                            Review the PR on GitHub.
+                                            Discuss any improvements
+                                            before merging.
+                                        </p>
+                                    )}
+
+                                    {isHelper && (
+                                        <p>
+                                            Waiting for the asker
+                                            to review and merge
+                                            your pull request.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     )}
 
                     {problem.status === STATUS.COMPLETED && (
-                        <p>This collaboration has been completed.</p>
+                        <p>
+                            This collaboration has been completed.
+                        </p>
                     )}
                 </div>
             )}
+
+            {/* Chat section */}
 
             <h2>Messages</h2>
 
@@ -215,14 +575,18 @@ function FixRoom() {
                     <input
                         type="text"
                         value={newMessage}
-                        onChange={e => setNewMessage(e.target.value)}
+                        onChange={e =>
+                            setNewMessage(e.target.value)
+                        }
                         placeholder="Type your message..."
                         disabled={!roomJoined}
                     />
 
                     <button
                         onClick={handleSendMessage}
-                        disabled={!roomJoined || !newMessage.trim()}
+                        disabled={
+                            !roomJoined || !newMessage.trim()
+                        }
                     >
                         Send
                     </button>

@@ -3,8 +3,15 @@ require('dotenv/config');
 const initializeSocket = require("./sockets/socket.js");
 const { connectDB } = require('./config/db.js');
 const cors = require('cors');
+const githubWebhookRoutes = require(
+    './routes/githubWebhookRoutes'
+);
 const app = express();
 const authMiddleware = require("./middlewares/authMiddleware");
+app.use(
+    '/api/github/webhook',
+    githubWebhookRoutes
+);
 app.use(express.json());
 app.use(cors());
 const http = require('http');
@@ -21,6 +28,7 @@ app.use('/',authRoutes);
     console.log(`Server is running on port ${PORT}`);
   });
 };
+
 const problemRoutes = require("./routes/problemRoutes.js");
 const requestRoutes = require("./routes/requestRoutes.js");
 const workspaceRoutes = require('./routes/workspaceRoutes.js');

@@ -275,9 +275,147 @@ const verifyRepositoryAccess = async (req, res) => {
         });
     }
 };
+const verifyAccessRemoval = async (req, res) => {
 
+    try {
+
+        const problem = await Problem.findById(
+            req.params.id
+        );
+
+        if (!problem) {
+
+            return res.status(404).json({
+                success: false,
+                message: 'Problem not found'
+            });
+
+        }
+
+        if (
+            String(problem.askerId) !==
+            String(req.user.id)
+        ) {
+
+            return res.status(403).json({
+                success: false,
+                message: 'Only the asker can verify removal'
+            });
+
+        }
+
+        if (problem.status !== STATUS.COMPLETED) {
+
+            return res.status(409).json({
+                success: false,
+                message: 'Problem is not completed'
+            });
+
+        }
+
+        if (
+            problem.githubAccess?.cleanupStatus !==
+            'PENDING'
+        ) {
+
+            return res.status(200).json({
+                success: true,
+                message: 'No pending access cleanup',
+                problem
+            });
+
+        }
+
+        const helper = await User.findById(
+            problem.helperId
+        );
+
+        if (
+
+            !helper?.githubConnected ||
+
+            String(helper.githubId) !==
+                String(problem.githubAccess.githubUserId) ||
+
+            helper.githubUsername !==
+                problem.githubAccess.githubUsername
+
+        ) {
+
+            return res.status(409).json({
+                success: false,
+                message: 'Helper GitHub identity changed. Review access manually.'
+            });
+
+        }
+
+        const permission =
+            await getCollaboratorPermission(
+
+                problem.githubRepository,
+
+                problem.githubAccess.githubUsername
+
+            );
+
+        if (permission !== 'none') {
+
+            return res.status(200).json({
+                success: true,
+                message: 'Developer still has repository access',
+                problem
+            });
+
+        }
+
+        const updatedProblem =
+            await Problem.findOneAndUpdate(
+
+                {
+                    _id: problem._id,
+                    status: STATUS.COMPLETED,
+                    'githubAccess.cleanupStatus': 'PENDING'
+                },
+
+                {
+                    $set: {
+                        'githubAccess.cleanupStatus':
+                            'REMOVED',
+
+                        'githubAccess.revokedAt':
+                            new Date()
+                    }
+                },
+
+                {
+                    new: true
+                }
+
+            );
+
+        return res.status(200).json({
+            success: true,
+            message: 'Access removal verified',
+            problem: updatedProblem ||
+                await Problem.findById(problem._id)
+        });
+
+    } catch (err) {
+
+        console.error(
+            'Access cleanup verification error:',
+            err.message
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: 'Unable to verify access removal'
+        });
+
+    }
+
+};
 module.exports = {
-    getCollaboratorPermission,
-    inviteCollaborator,
-    removeCollaborator
+    grantRepositoryAccess,
+    verifyRepositoryAccess,verifyAccessRemoval
 };
