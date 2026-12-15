@@ -1,6 +1,5 @@
 const User = require('../models/user.js');
 const Problem = require('../models/problem.js');
-const Problem = require('../models/problem.js');
 const STATUS = require('../constants/problemStatus');
 
 const {
@@ -94,25 +93,7 @@ const createProblem = async (req, res) => {
 
 
 
-const getOpenProblems = async (req, res) => {
-    try {
-        const problems = await Problem.find({
-            askerId: { $ne: req.user.id },
-            status: STATUS.OPEN
-        }).select('-githubRepository -pendingRequests -rejectedHelpers');
 
-        return res.status(200).json({
-            success: true,
-            problems
-        });
-
-    } catch (err) {
-        return res.status(500).json({
-            success: false,
-            message: "Unable to fetch problems"
-        });
-    }
-};
 const getProblemById = async (req, res) => {
     try {
         const problem = await Problem.findById(req.params.id);
@@ -232,6 +213,101 @@ const reopenProblem = async (req, res) => {
         success: false,
         message: "Reopening collaborations is currently unavailable"
     });
+};
+const getOpenProblems = async (req, res) => {
+    try {
+        const { search, tag } = req.query;
+
+        const filter = {
+            askerId: {
+                $ne: req.user.id
+            },
+            status: STATUS.OPEN
+        };
+
+        const escapeRegex = (value) =>
+            value.replace(
+                /[.*+?^${}()|[\]\\]/g,
+                "\\$&"
+            );
+
+        if (
+            typeof search === "string" &&
+            search.trim()
+        ) {
+            const keyword = escapeRegex(
+                search.trim().slice(0, 100)
+            );
+
+            filter.$or = [
+                {
+                    title: {
+                        $regex: keyword,
+                        $options: "i"
+                    }
+                },
+                {
+                    description: {
+                        $regex: keyword,
+                        $options: "i"
+                    }
+                }
+            ];
+        }
+
+        if (
+            typeof tag === "string" &&
+            tag.trim()
+        ) {
+            filter.tags = {
+                $regex: `^${escapeRegex(
+                    tag.trim().slice(0, 30)
+                )}$`,
+                $options: "i"
+            };
+        }
+
+        const problems = await Problem.find(filter)
+            .select(
+                "-githubRepository -pendingRequests -rejectedHelpers"
+            )
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            problems
+        });
+
+    } catch (err) {
+        console.error(
+            "Error fetching problems:",
+            err.message
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch problems"
+        });
+    }
+};
+const getProblemsPostedByMe = async (req, res) => {
+    try {
+        const problems = await Problem.find({
+            askerId: req.user.id,
+            status: STATUS.OPEN
+        });
+
+        return res.status(200).json({
+            success: true,
+            problems
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Error fetching posted problems"
+        });
+    }
 };
 module.exports = {createProblem,getOpenProblems,getProblemsPostedByMe,
     getProblemById,deleteProblem,resolveProblem,reopenProblem

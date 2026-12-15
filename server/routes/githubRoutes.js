@@ -1,12 +1,15 @@
 const express = require('express');
 const router = express.Router();
 
-const authMiddleware = require('../middleware/authMiddleware');
+const authMiddleware = require('../middlewares/authMiddleware');
 
 const {
     connectGitHub,
     githubCallback,
-    getGitHubStatus,installGitHubApp,getInstallations
+    getGitHubStatus,
+    installGitHubApp,
+    getInstallations,
+    getRepositories
 } = require('../controllers/githubController');
 
 router.get('/connect', authMiddleware, connectGitHub);

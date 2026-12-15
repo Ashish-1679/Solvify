@@ -23,22 +23,30 @@ const startServer = async () => {
 const io = initializeSocket(server);
 app.set("io",io);
   const PORT = process.env.PORT;
-app.use('/',authRoutes);
   server.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
   });
 };
+const profileRoutes = require("./routes/profileRoutes");
 
 const problemRoutes = require("./routes/problemRoutes.js");
 const requestRoutes = require("./routes/requestRoutes.js");
 const workspaceRoutes = require('./routes/workspaceRoutes.js');
 const chatRoutes = require("./routes/chatRoutes.js");
 const githubRoutes = require('./routes/githubRoutes.js');
-app.use('/api/github', githubRoutes);
-app.use('/problems',authMiddleware,problemRoutes);
-app.use("/requests",authMiddleware, requestRoutes);
-app.use('/workspace', authMiddleware, workspaceRoutes);
-app.use("/chat",authMiddleware,chatRoutes);
+app.use("/api", authRoutes);
+
+app.use("/api/github", githubRoutes);
+
+app.use("/api/problems", authMiddleware, problemRoutes);
+
+app.use("/api/requests", authMiddleware, requestRoutes);
+
+app.use("/api/workspace", authMiddleware, workspaceRoutes);
+
+app.use("/api/chat", authMiddleware, chatRoutes);
+
+app.use("/api/profile", authMiddleware, profileRoutes);
 startServer().catch((error) => {
   console.error('Unable to start server:', error);
 });

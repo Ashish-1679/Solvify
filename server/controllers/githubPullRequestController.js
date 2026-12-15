@@ -203,7 +203,100 @@ const submitPullRequest = async (req, res) => {
         });
     }
 };
+const verifyPullRequestMerge = async (req, res) => {
 
+    try {
+
+        const problem = await Problem.findById(
+            req.params.id
+        );
+
+        if (!problem) {
+
+            return res.status(404).json({
+                success: false,
+                message: 'Problem not found'
+            });
+
+        }
+
+        const isAsker =
+            String(problem.askerId) ===
+            String(req.user.id);
+
+        const isHelper =
+            String(problem.helperId) ===
+            String(req.user.id);
+
+        if (!isAsker && !isHelper) {
+
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied'
+            });
+
+        }
+
+        if (problem.status === STATUS.COMPLETED) {
+
+            return res.status(200).json({
+                success: true,
+                message: 'Problem already completed',
+                problem
+            });
+
+        }
+
+        if (problem.status !== STATUS.PR_SUBMITTED) {
+
+            return res.status(409).json({
+                success: false,
+                message: 'No submitted PR to verify'
+            });
+
+        }
+
+        const result =
+            await verifyAndCompleteProblem(problem);
+
+        if (!result.merged) {
+
+            return res.status(200).json({
+                success: true,
+
+                merged: false,
+
+                message: result.closed
+                    ? 'PR was closed without merging. Reopen it on GitHub if you want to continue.'
+                    : 'Pull request has not been merged yet',
+
+                problem: result.problem
+            });
+
+        }
+
+        return res.status(200).json({
+            success: true,
+            merged: true,
+            message: 'Problem completed successfully',
+            problem: result.problem
+        });
+
+    } catch (err) {
+
+        console.error(
+            'PR verification error:',
+            err.message
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: 'Unable to verify PR merge'
+        });
+
+    }
+
+};
 module.exports = {
-    submitPullRequest
+    submitPullRequest,verifyPullRequestMerge
 };

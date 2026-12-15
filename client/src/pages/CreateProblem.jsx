@@ -17,7 +17,7 @@ function CreateProblem() {
         const fetchRepositories = async () => {
             try {
                 const response = await api.get(
-                    "/api/github/repositories"
+                    "/github/repositories"
                 );
 
                 setRepositories(response.data.repositories);

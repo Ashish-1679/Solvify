@@ -8,9 +8,9 @@ function FixRoom() {
 
     const socketRef = useRef(null);
     const { id } = useParams();
-const [mergeLoading, setMergeLoading] =  useState(false);
+    const [mergeLoading, setMergeLoading] = useState(false);
 
-const [cleanupLoading, setCleanupLoading] = useState(false);
+    const [cleanupLoading, setCleanupLoading] = useState(false);
     const [problem, setProblem] = useState(null);
     const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState("");
@@ -35,7 +35,8 @@ const [cleanupLoading, setCleanupLoading] = useState(false);
     const invitationSent =
         Boolean(problem?.githubAccess?.invitationId);
 
-    const canChat = ACTIVE_STATUSES.includes(problem?.status);
+    const canChat = ACTIVE_STATUSES.includes(problem?.status) &&
+        problem?.status !== STATUS.COMPLETED;
 
     // Socket connection
     useEffect(() => {
@@ -310,35 +311,65 @@ const [cleanupLoading, setCleanupLoading] = useState(false);
 
         setNewMessage("");
     };
-const handleVerifyMerge = async () => {
+    // Phase 6: Manual merge verification
+    const handleVerifyMerge = async () => {
+        try {
+            setMergeLoading(true);
+            setError("");
+            const response = await api.post(`/problems/${id}/verify-merge`);
+            setProblem(response.data.problem);
+            alert(response.data.message);
+        } catch (err) {
+            setError(err.response?.data?.message || "Unable to verify PR merge");
+        } finally {
+            setMergeLoading(false);
+        }
+    };
 
-    try {
+    // Phase 6: Verify access removal
+    const handleVerifyAccessRemoval = async () => {
+        try {
+            setCleanupLoading(true);
+            setError("");
+            const response = await api.post(`/problems/${id}/verify-access-removal`);
+            setProblem(response.data.problem);
+            alert(response.data.message);
+        } catch (err) {
+            setError(err.response?.data?.message || "Unable to verify access removal");
+        } finally {
+            setCleanupLoading(false);
+        }
+    };
 
-        setMergeLoading(true);
-        setError('');
+    // Phase 6: Refresh status while waiting for merge
+    useEffect(() => {
+        if (problem?.status !== STATUS.PR_SUBMITTED) return;
 
-        const response = await api.post(
-            `/problems/${id}/verify-merge`
-        );
+        let cancelled = false;
+        let inFlight = false;
 
-        setProblem(response.data.problem);
+        const interval = setInterval(async () => {
+            if (inFlight) return;
+            inFlight = true;
+            try {
+                const response = await api.get(`/problems/${id}`);
+                if (!cancelled) {
+                    setProblem(current => current?.status === STATUS.PR_SUBMITTED
+                        ? response.data.problem : current);
+                }
+            } catch (err) {
+                console.error("Status refresh failed");
+            } finally {
+                inFlight = false;
+            }
+        }, 10000);
 
-        alert(response.data.message);
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+        };
+    }, [id, problem?.status]);
 
-    } catch (err) {
-
-        setError(
-            err.response?.data?.message ||
-            'Unable to verify PR merge'
-        );
-
-    } finally {
-
-        setMergeLoading(false);
-
-    }
-
-};
     return (
         <div>
             <h1>Fix Room</h1>
@@ -360,7 +391,7 @@ const handleVerifyMerge = async () => {
                     {ACTIVE_STATUSES.includes(problem.status) && (
                         <button
                             onClick={handleRefreshStatus}
-                            disabled={accessLoading || prLoading}
+                            disabled={accessLoading || prLoading || mergeLoading || cleanupLoading}
                         >
                             Refresh Status
                         </button>
@@ -544,15 +575,47 @@ const handleVerifyMerge = async () => {
                                             your pull request.
                                         </p>
                                     )}
+
+                                    {(isAsker || isHelper) && (
+                                        <button onClick={handleVerifyMerge} disabled={mergeLoading}>
+                                            {mergeLoading ? "Verifying..." : "Verify PR Merge"}
+                                        </button>
+                                    )}
                                 </div>
                             )}
                         </div>
                     )}
 
                     {problem.status === STATUS.COMPLETED && (
-                        <p>
-                            This collaboration has been completed.
-                        </p>
+                        <div>
+                            <h2>Problem Completed</h2>
+                            <p>The pull request has been successfully merged.</p>
+                            <p>The developer has earned reputation.</p>
+                            <p>This workspace is now read-only.</p>
+
+                            {isAsker && problem.githubAccess?.cleanupStatus === "PENDING" && (
+                                <div>
+                                    <p>Review the developer's temporary repository access.</p>
+                                    <p>Do not remove access if the developer still needs it for another collaboration.</p>
+                                    {problem.githubRepository?.url && (
+                                        <a
+                                            href={`${problem.githubRepository.url}/settings/access`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            Manage Repository Access
+                                        </a>
+                                    )}
+                                    <button onClick={handleVerifyAccessRemoval} disabled={cleanupLoading}>
+                                        {cleanupLoading ? "Verifying..." : "Verify Access Removal"}
+                                    </button>
+                                </div>
+                            )}
+
+                            {isAsker && problem.githubAccess?.cleanupStatus === "REMOVED" && (
+                                <p>Temporary repository access removal verified.</p>
+                            )}
+                        </div>
                     )}
                 </div>
             )}

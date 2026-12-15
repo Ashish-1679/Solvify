@@ -17,7 +17,7 @@ function Login(){
    const handleSubmit = async (e) => {
     e.preventDefault();
 try{
-   const response = await api.post("/Login",{
+   const response = await api.post("/login",{
       email,password
    });
    console.log(response.data);

@@ -361,5 +361,9 @@ const getRepositories = async (req, res) => {
 };
 module.exports = {
     connectGitHub,
-    githubCallback,getGitHubStatus,installGitHubApp,getInstallations
+    githubCallback,
+    getGitHubStatus,
+    installGitHubApp,
+    getInstallations,
+    getRepositories
 };

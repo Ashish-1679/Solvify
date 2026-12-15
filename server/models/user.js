@@ -59,6 +59,17 @@ githubConnected: {
     type: Boolean,
     default: false,
 },
+bio: {
+    type: String,
+    trim: true,
+    maxlength: 300,
+    default: ""
+},
+
+skills: {
+    type: [String],
+    default: []
+},
   },
   {
     timestamps: true,

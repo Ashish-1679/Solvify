@@ -8,33 +8,72 @@ function Explore() {
 
     const [problemdata, setProblemData] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const [search, setSearch] = useState("");
+    const [tag, setTag] = useState("");
 
     const [githubStatus, setGithubStatus] = useState(null);
     const [repositories, setRepositories] = useState([]);
     const [repoLoading, setRepoLoading] = useState(false);
 
-    // Fetch open problems
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const response = await api.get("/problems/open");
-                setProblemData(response.data.problems);
-            } catch (err) {
-                console.log(err.response?.data || err.message);
-            } finally {
-                setLoading(false);
-            }
-        };
+    // Fetch open problems with optional filters
+    const fetchData = async (
+        searchValue = "",
+        tagValue = ""
+    ) => {
+        try {
+            setLoading(true);
+            setError("");
 
+            const response = await api.get("/problems/open", {
+                params: {
+                    search: searchValue.trim(),
+                    tag: tagValue.trim()
+                }
+            });
+
+            setProblemData(response.data.problems);
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to fetch problems"
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
         fetchData();
     }, []);
+
+    // Search problems
+    const handleSearch = (e) => {
+        e.preventDefault();
+
+        fetchData(search, tag);
+    };
+
+    // Clear filters
+    const handleClearFilters = () => {
+        setSearch("");
+        setTag("");
+
+        fetchData();
+    };
 
     // Fetch GitHub connection status
     useEffect(() => {
         const fetchGitHubStatus = async () => {
             try {
-                const response = await api.get('/api/github/status');
+                const response = await api.get(
+                    "/github/status"
+                );
+
                 setGithubStatus(response.data);
+
             } catch (error) {
                 console.error(error);
             }
@@ -46,21 +85,26 @@ function Explore() {
     // Connect GitHub account
     const handleConnectGitHub = async () => {
         try {
-            const response = await api.get('/api/github/connect');
+            const response = await api.get(
+                "/github/connect"
+            );
 
             window.location.href = response.data.githubUrl;
 
         } catch (error) {
-            console.error('GitHub connection failed:', error);
+            console.error("GitHub connection failed:", error);
         }
     };
 
     // Install Solvify GitHub App
     const handleInstall = async () => {
         try {
-            const response = await api.get('/api/github/install');
+            const response = await api.get(
+                "/github/install"
+            );
 
-            window.location.href = response.data.installationUrl;
+            window.location.href =
+                response.data.installationUrl;
 
         } catch (error) {
             alert(
@@ -75,7 +119,9 @@ function Explore() {
         try {
             setRepoLoading(true);
 
-            const response = await api.get('/api/github/repositories');
+            const response = await api.get(
+                "/github/repositories"
+            );
 
             setRepositories(response.data.repositories);
 
@@ -99,6 +145,8 @@ function Explore() {
     // Logout
     const handleLogout = () => {
         localStorage.removeItem("token");
+        localStorage.removeItem("userId");
+
         navigate("/login");
     };
 
@@ -125,7 +173,10 @@ function Explore() {
 
                             <h3>Accessible Repositories</h3>
 
-                            <button onClick={fetchRepositories}>
+                            <button
+                                onClick={fetchRepositories}
+                                disabled={repoLoading}
+                            >
                                 Refresh Repositories
                             </button>
 
@@ -139,7 +190,9 @@ function Explore() {
                                         <li key={repo.repositoryId}>
                                             {repo.fullName}
                                             {" - "}
-                                            {repo.private ? "Private" : "Public"}
+                                            {repo.private
+                                                ? "Private"
+                                                : "Public"}
                                         </li>
                                     ))}
                                 </ul>
@@ -158,21 +211,67 @@ function Explore() {
             <div>
                 <h1>Explore Problems</h1>
 
+                {/* Search and Filtering */}
+
+                <form onSubmit={handleSearch}>
+
+                    <input
+                        type="text"
+                        placeholder="Search problems..."
+                        value={search}
+                        maxLength={100}
+                        onChange={e => setSearch(e.target.value)}
+                    />
+
+                    <input
+                        type="text"
+                        placeholder="Filter by tag..."
+                        value={tag}
+                        maxLength={30}
+                        onChange={e => setTag(e.target.value)}
+                    />
+
+                    <button type="submit" disabled={loading}>
+                        Search
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleClearFilters}
+                        disabled={loading}
+                    >
+                        Clear Filters
+                    </button>
+
+                </form>
+
                 {loading ? (
                     <p>Loading problems...</p>
+                ) : error ? (
+                    <p>{error}</p>
                 ) : problemdata.length === 0 ? (
-                    <p>No problems available right now.</p>
+                    <p>No matching problems found.</p>
                 ) : (
                     problemdata.map(problem => (
                         <div key={problem._id}>
+
                             <h2>{problem.title}</h2>
+
                             <p>{problem.description}</p>
+
+                            <p>
+                                Tags:{" "}
+                                {problem.tags?.length
+                                    ? problem.tags.join(", ")
+                                    : "No tags"}
+                            </p>
 
                             <button onClick={() =>
                                 navigate(`/problems/${problem._id}`)
                             }>
                                 View Details
                             </button>
+
                         </div>
                     ))
                 )}

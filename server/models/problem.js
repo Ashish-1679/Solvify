@@ -107,21 +107,40 @@ completedAt: {
     }
 },
 githubAccess: {
+
     invitationId: {
         type: Number,
         default: null
     },
+
     githubUserId: {
         type: String,
         default: null
     },
+
     githubUsername: {
         type: String,
         default: null
     },
+
     grantedBySolvify: {
         type: Boolean,
         default: false
+    },
+
+    cleanupStatus: {
+        type: String,
+        enum: [
+            'NOT_REQUIRED',
+            'PENDING',
+            'REMOVED'
+        ],
+        default: 'NOT_REQUIRED'
+    },
+
+    revokedAt: {
+        type: Date,
+        default: null
     }
 },
 githubPR: {
@@ -154,6 +173,17 @@ githubPR: {
   {
     timestamps: true,
   }
+);
+problemSchema.index(
+    { "githubPR.pullRequestId": 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            "githubPR.pullRequestId": {
+                $type: "string"
+            }
+        }
+    }
 );
 const Problem = mongoose.model("Problem", problemSchema);
 module.exports = Problem;

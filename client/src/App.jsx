@@ -1,4 +1,3 @@
-
 import Navbar from "./components/Navbar";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
@@ -8,29 +7,56 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import CreateProblem from "./pages/CreateProblem";
 import AskerDashboard from "./pages/AskerDashBoard";
 import SolverDashBoard from "./pages/SolverDashBoard";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import Profile from "./pages/Profile";
 import GitHubSetup from "./pages/GitHubSetup";
 import FixRoom from "./pages/FixRoom";
+
+import {
+    BrowserRouter,
+    Routes,
+    Route
+} from "react-router-dom";
+
 function App() {
+
     return (
         <BrowserRouter>
-            <Routes>
-                <Route path="/signup" element={<Signup />} />
-                <Route path="/login" element={<Login />} />
 
- <Route  path="/explore" element={  <ProtectedRoute>
+            <Navbar />
+
+            <Routes>
+
+                <Route
+                    path="/signup"
+                    element={<Signup />}
+                />
+
+                <Route
+                    path="/login"
+                    element={<Login />}
+                />
+
+                <Route
+                    path="/explore"
+                    element={
+                        <ProtectedRoute>
                             <Explore />
                         </ProtectedRoute>
                     }
                 />
 
-       <Route path="/problems/:id" element={
+                <Route
+                    path="/problems/:id"
+                    element={
                         <ProtectedRoute>
                             <ProblemDetails />
                         </ProtectedRoute>
                     }
                 />
- <Route path="/create-problem"  element={
+
+                <Route
+                    path="/create-problem"
+                    element={
                         <ProtectedRoute>
                             <CreateProblem />
                         </ProtectedRoute>
@@ -46,20 +72,53 @@ function App() {
                     }
                 />
 
-     <Route  path="/dashboard/solver"  element={<ProtectedRoute>
+                <Route
+                    path="/dashboard/solver"
+                    element={
+                        <ProtectedRoute>
                             <SolverDashBoard />
-                        </ProtectedRoute>}  />
-             <Route path="/fix-room/:id" element={
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="/fix-room/:id"
+                    element={
                         <ProtectedRoute>
                             <FixRoom />
                         </ProtectedRoute>
                     }
                 />
+
+                <Route
+                    path="/github/setup"
+                    element={
+                        <ProtectedRoute>
+                            <GitHubSetup />
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="/profile"
+                    element={
+                        <ProtectedRoute>
+                            <Profile />
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="/profile/:userId"
+                    element={
+                        <ProtectedRoute>
+                            <Profile />
+                        </ProtectedRoute>
+                    }
+                />
+
             </Routes>
-            <Route
-    path="/github/setup"
-    element={<GitHubSetup />}
-/>
+
         </BrowserRouter>
     );
 }

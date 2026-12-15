@@ -19,7 +19,9 @@ function AskerDashBoard() {
             setResolvedProblems(response.data.resolved_problems);
             setActiveSessions(response.data.active_problems);
 
-            const requestsResponse = await api.get("/requests/received");
+            const requestsResponse = await api.get(
+                "/requests/received"
+            );
 
             setReceivedRequests(requestsResponse.data.Requests);
 
@@ -86,10 +88,13 @@ function AskerDashBoard() {
                         <p>Status: {problem.status}</p>
 
                         <p>
-                            Repository: {problem.githubRepository?.fullName}
+                            Repository:{" "}
+                            {problem.githubRepository?.fullName}
                         </p>
 
-                        <button onClick={() => handleDelete(problem._id)}>
+                        <button onClick={() =>
+                            handleDelete(problem._id)
+                        }>
                             Delete Problem
                         </button>
                     </div>
@@ -103,17 +108,31 @@ function AskerDashBoard() {
             ) : (
                 ReceivedRequests.map(request => (
                     <div key={request.problem._id}>
+
                         <h3>{request.problem.title}</h3>
 
                         {request.requestingUsers.map(user => (
                             <div key={user._id}>
+
                                 <p>Username: {user.username}</p>
 
                                 <p>
-                                    GitHub: {user.githubUsername || "Not connected"}
+                                    GitHub:{" "}
+                                    {user.githubUsername ||
+                                        "Not connected"}
                                 </p>
 
-                                <p>Reputation: {user.reputation}</p>
+                                <p>
+                                    Reputation: {user.reputation}
+                                </p>
+
+                                {/* View Developer Profile */}
+
+                                <button onClick={() =>
+                                    navigate(`/profile/${user._id}`)
+                                }>
+                                    View Profile
+                                </button>
 
                                 <button onClick={() =>
                                     handleAccept(
@@ -132,6 +151,7 @@ function AskerDashBoard() {
                                 }>
                                     Reject
                                 </button>
+
                             </div>
                         ))}
                     </div>
@@ -145,6 +165,7 @@ function AskerDashBoard() {
             ) : (
                 ActiveSessions.map(problem => (
                     <div key={problem._id}>
+
                         <h3>{problem.title}</h3>
                         <p>{problem.description}</p>
                         <p>Status: {problem.status}</p>
@@ -154,6 +175,7 @@ function AskerDashBoard() {
                         }>
                             Open Fix Room
                         </button>
+
                     </div>
                 ))
             )}
@@ -165,6 +187,7 @@ function AskerDashBoard() {
             ) : (
                 ResolvedProblems.map(problem => (
                     <div key={problem._id}>
+
                         <h3>{problem.title}</h3>
                         <p>{problem.description}</p>
                         <p>Status: {problem.status}</p>
@@ -174,6 +197,7 @@ function AskerDashBoard() {
                         }>
                             View Fix Room
                         </button>
+
                     </div>
                 ))
             )}
