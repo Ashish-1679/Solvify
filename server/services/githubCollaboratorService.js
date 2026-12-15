@@ -15,6 +15,10 @@ const getCollaboratorPermission = async (
         `/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}/collaborators/${encodeURIComponent(username)}/permission`
     );
 
+    if (response.status === 404) {
+        return 'none';
+    }
+
     if (!response.ok) {
         throw new Error(
             'Unable to check collaborator permission'

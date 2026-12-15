@@ -232,9 +232,9 @@ const githubCallback = async (req, res) => {
             });
         }
 
-       return res.redirect(
-    `${process.env.FRONTEND_URL}/explore?github=connected`
-);
+        return res.redirect(
+            `${process.env.FRONTEND_URL}/explore?github=connected`
+        );
 
     } catch (error) {
         console.error('GitHub callback error:', error);

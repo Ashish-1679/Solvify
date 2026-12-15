@@ -12,7 +12,9 @@ const initializeSocket = (server) => {
 
     const io = new Server(server, {
         cors: {
-            origin: "*"
+            origin:
+                process.env.FRONTEND_URL ||
+                "http://localhost:5173"
         }
     });
 
@@ -30,14 +32,26 @@ const initializeSocket = (server) => {
         try {
             const decoded = jwt.verify(
                 token,
-                process.env.JWT_SECRET
+                process.env.JWT_SECRET,
+                {
+                    algorithms: ["HS256"],
+                    maxAge: "7d"
+                }
             );
 
+            if (
+                typeof decoded.userId !== "string" ||
+                !/^[0-9a-fA-F]{24}$/.test(decoded.userId)
+            ) {
+                return next(new Error("Invalid token"));
+            }
+
             socket.userId = decoded.userId;
+
             next();
 
         } catch (err) {
-            return next(new Error("Authentication required"));
+            return next(new Error("Invalid or expired token"));
         }
     });
 
@@ -111,6 +125,12 @@ const initializeSocket = (server) => {
                     !content.trim()
                 ) {
                     socket.emit("errorMessage", "Message cannot be empty");
+                    return;
+                }
+
+                // Message length validation
+                if (content.trim().length > 5000) {
+                    socket.emit("errorMessage", "Message is too long");
                     return;
                 }
 

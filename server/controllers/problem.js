@@ -123,17 +123,21 @@ const getProblemById = async (req, res) => {
         }
 
         const result = problem.toObject();
-result.isPending = (problem.pendingRequests || []).some(
-    userId => String(userId) === String(req.user.id)
-);
+        result.isPending = (problem.pendingRequests || []).some(
+            userId => String(userId) === String(req.user.id)
+        );
 
-result.isRejected = (problem.rejectedHelpers || []).some(
-    userId => String(userId) === String(req.user.id)
-);
+        result.isRejected = (problem.rejectedHelpers || []).some(
+            userId => String(userId) === String(req.user.id)
+        );
+
         if (!isAsker) {
-            delete result.githubRepository;
             delete result.pendingRequests;
             delete result.rejectedHelpers;
+
+            if (!hasWorkspaceAccess) {
+                delete result.githubRepository;
+            }
         }
 
         return res.status(200).json({
