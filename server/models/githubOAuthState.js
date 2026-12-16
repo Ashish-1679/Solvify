@@ -23,6 +23,10 @@ const githubOAuthStateSchema = new mongoose.Schema({
     type: String,
     required: true,
 },
+returnTo: {
+    type: String,
+    default: '/explore',
+},
 });
 
 const GitHubOAuthState = mongoose.model(

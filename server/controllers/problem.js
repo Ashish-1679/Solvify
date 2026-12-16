@@ -122,7 +122,16 @@ const getProblemById = async (req, res) => {
             });
         }
 
+        const author = await User.findById(problem.askerId)
+            .select("_id username reputation");
         const result = problem.toObject();
+        result.author = author
+            ? {
+                _id: author._id,
+                username: author.username,
+                reputation: author.reputation
+            }
+            : null;
         result.isPending = (problem.pendingRequests || []).some(
             userId => String(userId) === String(req.user.id)
         );
@@ -276,10 +285,30 @@ const getOpenProblems = async (req, res) => {
                 "-githubRepository -pendingRequests -rejectedHelpers"
             )
             .sort({ createdAt: -1 });
+        const authors = await User.find({
+            _id: { $in: problems.map((problem) => problem.askerId) }
+        }).select("_id username reputation");
+        const authorsById = new Map(
+            authors.map((author) => [String(author._id), author])
+        );
+        const problemsWithAuthors = problems.map((problem) => {
+            const author = authorsById.get(String(problem.askerId));
+            const result = problem.toObject();
+
+            result.author = author
+                ? {
+                    _id: author._id,
+                    username: author.username,
+                    reputation: author.reputation
+                }
+                : null;
+
+            return result;
+        });
 
         return res.status(200).json({
             success: true,
-            problems
+            problems: problemsWithAuthors
         });
 
     } catch (err) {
