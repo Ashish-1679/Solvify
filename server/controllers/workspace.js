@@ -80,7 +80,7 @@ const getAskerDashboard = async (req,res) =>{
         return res.status(200).json({success:true,message:"Fetched Successfully",open_problems,active_problems,resolved_problems});
     }
     catch(err){
-                return res.status(500).json({success:false,message:"Error while fetching the askerDashboard"});
+                return res.status(500).json({success:false,message:"Unable to load the Owner Dashboard"});
 
     }
 }

@@ -25,7 +25,7 @@ const grantRepositoryAccess = async (req, res) => {
         if (String(problem.askerId) !== String(req.user.id)) {
             return res.status(403).json({
                 success: false,
-                message: 'Only the asker can grant access'
+                message: 'Only the problem owner can grant access'
             });
         }
 
@@ -134,6 +134,7 @@ const grantRepositoryAccess = async (req, res) => {
 
         problem.githubAccess = {
             invitationId: invitation.invitationId,
+            invitationUrl: invitation.invitationUrl,
             githubUserId: helper.githubId,
             githubUsername: helper.githubUsername,
             grantedBySolvify: true
@@ -233,7 +234,7 @@ const verifyRepositoryAccess = async (req, res) => {
         if (permission !== 'write' && permission !== 'admin') {
             return res.status(409).json({
                 success: false,
-                message: 'Repository write access is not available yet'
+                message: 'The invitation has not been accepted yet. Accept it on GitHub, then verify repository access again.'
             });
         }
 
@@ -299,7 +300,7 @@ const verifyAccessRemoval = async (req, res) => {
 
             return res.status(403).json({
                 success: false,
-                message: 'Only the asker can verify removal'
+                message: 'Only the problem owner can verify removal'
             });
 
         }
@@ -359,10 +360,9 @@ const verifyAccessRemoval = async (req, res) => {
             );
 
         if (permission !== 'none') {
-
             return res.status(200).json({
                 success: true,
-                message: 'Developer still has repository access',
+                message: 'The developer still has access to your repository. Please remove their collaborator permissions on GitHub before verifying again.',
                 problem
             });
 

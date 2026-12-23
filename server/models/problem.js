@@ -113,6 +113,11 @@ githubAccess: {
         default: null
     },
 
+    invitationUrl: {
+        type: String,
+        default: null
+    },
+
     githubUserId: {
         type: String,
         default: null

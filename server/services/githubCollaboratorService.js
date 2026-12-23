@@ -6,6 +6,47 @@ const {
     installationRequest
 } = require('./githubInstallationApiService');
 
+const getValidatedInvitationUrl = (
+    invitationUrl,
+    repository,
+    invitationId
+) => {
+    if (
+        typeof invitationUrl !== 'string' ||
+        !repository?.owner ||
+        !repository?.name ||
+        !/^[A-Za-z0-9_.-]+$/.test(repository.owner) ||
+        !/^[A-Za-z0-9_.-]+$/.test(repository.name) ||
+        !Number.isSafeInteger(invitationId) ||
+        invitationId <= 0
+    ) {
+        return null;
+    }
+
+    try {
+        const url = new URL(invitationUrl);
+        const expectedPath =
+            `/${repository.owner}/${repository.name}/invitations/${invitationId}`;
+
+        if (
+            url.protocol !== 'https:' ||
+            url.hostname !== 'github.com' ||
+            url.port ||
+            url.username ||
+            url.password ||
+            url.search ||
+            url.hash ||
+            url.pathname.toLowerCase() !== expectedPath.toLowerCase()
+        ) {
+            return null;
+        }
+
+        return url.href;
+    } catch {
+        return null;
+    }
+};
+
 const getCollaboratorPermission = async (
     repository,
     username
@@ -45,6 +86,11 @@ const inviteCollaborator = async (
 
         return {
             invitationId: invitation.id,
+            invitationUrl: getValidatedInvitationUrl(
+                invitation.html_url,
+                repository,
+                invitation.id
+            ),
             invitationCreated: true
         };
     }

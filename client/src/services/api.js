@@ -21,10 +21,14 @@ api.interceptors.response.use(
     (response) => response,
 
     (error) => {
+        const isAuthRequest =
+            error.config?.url === "/login" ||
+            error.config?.url === "/signUp";
 
         if (
             error.response?.status === 401 &&
-            error.config?.headers?.Authorization
+            error.config?.headers?.Authorization &&
+            !isAuthRequest
         ) {
             localStorage.removeItem("token");
             localStorage.removeItem("userId");

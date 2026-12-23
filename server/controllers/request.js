@@ -135,7 +135,7 @@ const acceptRequest = async (req, res) => {
         if (!solverId) {
             return res.status(400).json({
                 success: false,
-                message: "Solver ID is required"
+                message: "Contributor ID is required"
             });
         }
 
@@ -236,7 +236,7 @@ const rejectRequest = async (req, res) => {
         if (!solverId) {
             return res.status(400).json({
                 success: false,
-                message: "Solver ID is required"
+                message: "Contributor ID is required"
             });
         }
 
