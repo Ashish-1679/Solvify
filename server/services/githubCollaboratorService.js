@@ -1,6 +1,3 @@
-const {
-    getInstallationAccessToken
-} = require('./githubInstallationService');
 
 const {
     installationRequest
@@ -107,47 +104,8 @@ const inviteCollaborator = async (
     );
 };
 
-const removeCollaborator = async (
-    repository,
-    username
-) => {
-    const response = await installationRequest(
-        repository.installationId,
-        `/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}/collaborators/${encodeURIComponent(username)}`,
-        'DELETE'
-    );
-
-    if (response.status !== 204) {
-        throw new Error(
-            'Unable to remove GitHub collaborator'
-        );
-    }
-
-    return true;
-};
-
-const cancelInvitation = async (
-    repository,
-    invitationId
-) => {
-    const response = await installationRequest(
-        repository.installationId,
-        `/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}/invitations/${invitationId}`,
-        'DELETE'
-    );
-
-    if (response.status !== 204) {
-        throw new Error(
-            'Unable to cancel GitHub invitation'
-        );
-    }
-
-    return true;
-};
 
 module.exports = {
     getCollaboratorPermission,
-    inviteCollaborator,
-    removeCollaborator,
-    cancelInvitation
+    inviteCollaborator
 };

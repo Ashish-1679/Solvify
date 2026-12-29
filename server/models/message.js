@@ -20,10 +20,6 @@ const messageSchema = new mongoose.Schema(
       trim: true,
     },
 
-    isRead: {
-      type: Boolean,
-      default: false,
-    },
   },
   {
     timestamps: true,

@@ -12,12 +12,6 @@ const getSolverDashboard = async (req, res) => {
     try {
         const user_id = req.user.id;
 
-        if (!user_id) {
-            return res.status(403).json({
-                success: false,
-                message: "Require the User id"
-            });
-        }
 
         const pending_requests = await Problem.find({
             pendingRequests: user_id,
@@ -56,9 +50,6 @@ const getAskerDashboard = async (req,res) =>{
     try{
          
          const user_id = req.user.id;
-     if(!user_id){
-        return res.status(403).json({success:false,message:"Require the User id"});
-    }
     
     const open_problems = await Problem.find({
     askerId: user_id,
@@ -87,9 +78,7 @@ const getAskerDashboard = async (req,res) =>{
 const getSolverHistory = async(req,res) =>{
      try{
          const user_id = req.user.id;
-     if(!user_id){
-        return res.status(403).json({success:false,message:"Require the User id"});
-    }
+
     const user = await User.findById(user_id);
     if(!user) return res.status(404).json({success:false,message:"User not Found"});
      const resolved_problems = await Problem.find({

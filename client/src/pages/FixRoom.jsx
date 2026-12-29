@@ -183,21 +183,19 @@ function FixRoomWorkspace({ id }) {
 
                 if (cancelled) return;
 
-                setMessages(prevMessages => {
+               setMessages(prevMessages => {
+    const history = response.data.messages;
 
-                    const history = response.data.messages;
+    const historyIds = new Set(
+        history.map(msg => msg._id)
+    );
 
-                    const latestMessages = prevMessages.filter(
-                        msg => !history.some(
-                            item => item._id === msg._id
-                        )
-                    );
+    const latestMessages = prevMessages.filter(
+        msg => !historyIds.has(msg._id)
+    );
 
-                    return [...history, ...latestMessages];
-                });
-
-                await api.patch(`/chat/${id}/read`);
-
+    return [...history, ...latestMessages];
+});
             } catch (err) {
                 if (!cancelled) {
                     setError(

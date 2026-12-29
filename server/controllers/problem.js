@@ -179,7 +179,7 @@ const deleteProblem = async (req, res) => {
             });
         }
 
-        if (problem.status !== "OPEN") {
+        if (problem.status !== STATUS.OPEN) {
             return res.status(400).json({
                 success: false,
                 message: "Only open problems can be deleted"
@@ -215,18 +215,8 @@ const deleteProblem = async (req, res) => {
 };
 
     
-const resolveProblem = async (req, res) => {
-    return res.status(409).json({
-        success: false,
-        message: "Problem completion requires a merged pull request"
-    });
-};
-const reopenProblem = async (req, res) => {
-    return res.status(409).json({
-        success: false,
-        message: "Reopening collaborations is currently unavailable"
-    });
-};
+
+
 const getOpenProblems = async (req, res) => {
     try {
         const { search, tag } = req.query;
@@ -323,25 +313,10 @@ const getOpenProblems = async (req, res) => {
         });
     }
 };
-const getProblemsPostedByMe = async (req, res) => {
-    try {
-        const problems = await Problem.find({
-            askerId: req.user.id,
-            status: STATUS.OPEN
-        });
 
-        return res.status(200).json({
-            success: true,
-            problems
-        });
-
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Error fetching posted problems"
-        });
-    }
+module.exports = {
+    createProblem,
+    getOpenProblems,
+    getProblemById,
+    deleteProblem
 };
-module.exports = {createProblem,getOpenProblems,getProblemsPostedByMe,
-    getProblemById,deleteProblem,resolveProblem,reopenProblem
-}

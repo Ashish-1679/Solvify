@@ -188,7 +188,6 @@ const githubCallback = async (req, res) => {
             return redirectOAuthResult(res, savedState.returnTo, 'error');
         }
 
-        console.log('Connected GitHub account:', githubUser.login);
 
 
         // 14. Ensure GitHub issued both tokens

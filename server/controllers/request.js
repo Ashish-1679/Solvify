@@ -76,27 +76,7 @@ const requestToSolve = async (req, res) => {
         });
     }
 };
-const getSentRequests = async (req, res) => {
-    try {
-        const currentUserId = req.user.id;
 
-        const Requests = await Problem.find({
-            pendingRequests: currentUserId,
-            status: STATUS.OPEN
-        }).select('-githubRepository');
-
-        return res.status(200).json({
-            success: true,
-            Requests
-        });
-
-    } catch (err) {
-        return res.status(500).json({
-            success: false,
-            message: "Error occurred on showing sent req"
-        });
-    }
-};
 const getReceivedRequests = async (req, res) => {
     try {
         const currentUserId = req.user.id;
@@ -304,4 +284,4 @@ const rejectRequest = async (req, res) => {
         });
     }
 };
-module.exports = {requestToSolve,rejectRequest,acceptRequest,getReceivedRequests,getSentRequests};
+module.exports = {requestToSolve,rejectRequest,acceptRequest,getReceivedRequests};

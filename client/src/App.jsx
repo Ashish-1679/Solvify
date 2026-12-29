@@ -14,9 +14,9 @@ import FixRoom from "./pages/FixRoom";
 import {
     BrowserRouter,
     Routes,
-    Route
+    Route,
+    Navigate
 } from "react-router-dom";
-
 function App() {
 
     return (
@@ -25,7 +25,14 @@ function App() {
             <Navbar />
 
             <Routes>
-
+<Route
+    path="/"
+    element={<Navigate to="/explore" replace />}
+/>
+<Route
+    path="*"
+    element={<Navigate to="/" replace />}
+/>
                 <Route
                     path="/signup"
                     element={<Signup />}

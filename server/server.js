@@ -37,7 +37,7 @@ app.use(cors({
 }));
 
 // JSON middleware
-app.use(express.json({ limit: "100kb" }));
+app.use(express.json());
 
 // API routes
 app.use("/api", authRoutes);
@@ -91,11 +91,7 @@ const startServer = async () => {
     }
 
     await connectDB();
-
-    const io = initializeSocket(server);
-
-    app.set("io", io);
-
+initializeSocket(server);
     server.listen(PORT, () => {
         console.log(`Server is running on port ${PORT}`);
     });

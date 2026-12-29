@@ -142,7 +142,6 @@ const validateRepository = async (
 module.exports = {
     getUserInstallations,
     getInstallationAccessToken,
-    getInstallationRepositories,
     getUserRepositories,
     validateRepository
 };

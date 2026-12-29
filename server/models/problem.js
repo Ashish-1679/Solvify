@@ -62,7 +62,6 @@ completedAt: {
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
-        def: [],
       },
     ],
     githubRepository: {

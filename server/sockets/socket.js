@@ -158,8 +158,7 @@ const initializeSocket = (server) => {
                 const newMessage = await Message.create({
                     problemId: problemId,
                     senderId: socket.userId,
-                    content: content.trim(),
-                    isRead: false
+                    content: content.trim()
                 });
 
                 io.to(problemId).emit("newMessage", newMessage);
